@@ -1,0 +1,252 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+
+local PortalA, PortalB = nil, nil
+local TeleportCooldown = false
+local ShootCooldown = false
+local LaserConnection = nil
+
+-- [[ 1. CREATE PORTAL GUN TOOL ]] --
+local Tool = Instance.new("Tool")
+Tool.Name = "Rick's Portal Gun"
+Tool.RequiresHandle = true
+Tool.CanBeDropped = false
+Tool.Parent = LocalPlayer.Backpack
+
+local Handle = Instance.new("Part", Tool)
+Handle.Name = "Handle"
+Handle.Size = Vector3.new(0.6, 1.2, 1.5)
+Handle.Color = Color3.fromRGB(220, 220, 225)
+Handle.Material = Enum.Material.SmoothPlastic
+
+local Bulb = Instance.new("Part", Tool)
+Bulb.Size = Vector3.new(0.5, 0.5, 0.5)
+Bulb.Color = Color3.fromRGB(50, 255, 80)
+Bulb.Material = Enum.Material.Neon
+
+local Weld = Instance.new("Weld", Handle)
+Weld.Part0 = Handle
+Weld.Part1 = Bulb
+Weld.C0 = CFrame.new(0, 0.6, -0.2)
+
+-- [[ 2. LASER SCOPE SYSTEM (ศูนย์เล็งเลเซอร์) ]] --
+local LaserBeam = Instance.new("Part")
+LaserBeam.Name = "LaserBeam"
+LaserBeam.Size = Vector3.new(0.08, 0.08, 1)
+LaserBeam.Color = Color3.fromRGB(50, 255, 80)
+LaserBeam.Material = Enum.Material.Neon
+LaserBeam.Anchored = true
+LaserBeam.CanCollide = false
+LaserBeam.Transparency = 1
+
+local LaserDot = Instance.new("Part")
+LaserDot.Name = "LaserDot"
+LaserDot.Size = Vector3.new(0.5, 0.5, 0.5)
+LaserDot.Shape = Enum.PartType.Ball
+LaserDot.Color = Color3.fromRGB(80, 255, 100)
+LaserDot.Material = Enum.Material.Neon
+LaserDot.Anchored = true
+LaserDot.CanCollide = false
+LaserDot.Transparency = 1
+
+local function updateLaser()
+    local camera = workspace.CurrentCamera
+    local char = LocalPlayer.Character
+    if not char or not Tool:IsDescendantOf(char) then return end
+
+    local origin = Handle.Position
+    local direction = camera.CFrame.LookVector * 1000
+
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+    raycastParams.FilterDescendantsInstances = {char, LaserBeam, LaserDot}
+
+    local result = workspace:Raycast(origin, direction, raycastParams)
+    local targetPos = result and result.Position or (origin + direction)
+
+    local dist = (origin - targetPos).Magnitude
+    LaserBeam.Size = Vector3.new(0.08, 0.08, dist)
+    LaserBeam.CFrame = CFrame.new(origin, targetPos) * CFrame.new(0, 0, -dist/2)
+    LaserDot.CFrame = CFrame.new(targetPos)
+end
+
+-- [[ 3. UI BUTTONS ]] --
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RickPortalMobileLaser"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = (gethui and gethui()) or CoreGui
+
+local Container = Instance.new("Frame", ScreenGui)
+Container.Size = UDim2.new(0, 130, 0, 65)
+Container.Position = UDim2.new(0.05, 0, 0.45, 0)
+Container.BackgroundTransparency = 1
+Container.Visible = false
+Container.Active, Container.Draggable = true, true
+
+local function createCircleBtn(pos, text)
+    local btn = Instance.new("TextButton", Container)
+    btn.Size = UDim2.new(0, 55, 0, 55)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(30, 200, 80)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextSize = 12
+    btn.Font = Enum.Font.SourceSansBold
+    
+    local corner = Instance.new("UICorner", btn)
+    corner.CornerRadius = UDim.new(1, 0)
+
+    local stroke = Instance.new("UIStroke", btn)
+    stroke.Color = Color3.fromRGB(150, 255, 170)
+    stroke.Thickness = 2
+    
+    return btn
+end
+
+local BtnA = createCircleBtn(UDim2.new(0, 0, 0, 0), "Portal\n[ A ]")
+local BtnB = createCircleBtn(UDim2.new(0, 65, 0, 0), "Portal\n[ B ]")
+
+-- เปิดศูนย์เล็งเลเซอร์ + ปุ่ม UI ตอนถือปืน
+Tool.Equipped:Connect(function()
+    Container.Visible = true
+    LaserBeam.Parent = workspace
+    LaserDot.Parent = workspace
+    LaserBeam.Transparency = 0.2
+    LaserDot.Transparency = 0.1
+    LaserConnection = RunService.RenderStepped:Connect(updateLaser)
+end)
+
+-- ปิดศูนย์เล็งเลเซอร์ + ปุ่ม UI ตอนเก็บปืน
+Tool.Unequipped:Connect(function()
+    Container.Visible = false
+    LaserBeam.Transparency = 1
+    LaserDot.Transparency = 1
+    if LaserConnection then
+        LaserConnection:Disconnect()
+        LaserConnection = nil
+    end
+end)
+
+-- [[ 4. AUTHENTIC OVAL RICK PORTAL GENERATOR ]] --
+local function createAuthenticRickPortal(cframe)
+    local portalModel = Instance.new("Model", workspace)
+    portalModel.Name = "RickOvalPortal"
+
+    local PortalPart = Instance.new("Part", portalModel)
+    PortalPart.Size = Vector3.new(6, 9, 0.2)
+    PortalPart.CFrame = cframe
+    PortalPart.Anchored = true
+    PortalPart.CanCollide = false
+    PortalPart.Material = Enum.Material.Neon
+    PortalPart.Color = Color3.fromRGB(50, 255, 80)
+
+    local Attachment = Instance.new("Attachment", PortalPart)
+    local Particles = Instance.new("ParticleEmitter", Attachment)
+    Particles.Texture = "rbxassetid://243664672"
+    Particles.Color = ColorSequence.new(Color3.fromRGB(100, 255, 120))
+    Particles.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0)})
+    Particles.Lifetime = NumberRange.new(0.5, 1.0)
+    Particles.Rate = 60
+    Particles.Speed = NumberRange.new(2, 5)
+
+    local SurfaceGui = Instance.new("SurfaceGui", PortalPart)
+    SurfaceGui.Face = Enum.NormalId.Front
+    local SwirlImg = Instance.new("ImageLabel", SurfaceGui)
+    SwirlImg.Size = UDim2.new(1, 0, 1, 0)
+    SwirlImg.BackgroundTransparency = 1
+    SwirlImg.Image = "rbxassetid://13842171120"
+    SwirlImg.ImageColor3 = Color3.fromRGB(80, 255, 100)
+
+    local SurfaceBack = SurfaceGui:Clone()
+    SurfaceBack.Face = Enum.NormalId.Back
+    SurfaceBack.Parent = PortalPart
+
+    task.spawn(function()
+        while portalModel and portalModel.Parent do
+            SwirlImg.Rotation = SwirlImg.Rotation + 6
+            task.wait(0.01)
+        end
+    end)
+
+    return PortalPart
+end
+
+-- [[ 5. LONG RANGE SHOOT ]] --
+local function shootLongRangePortal(isPortalB)
+    if ShootCooldown then return end
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    ShootCooldown = true
+
+    local camera = workspace.CurrentCamera
+    local origin = Handle.Position
+    local direction = camera.CFrame.LookVector * 2000
+
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+    raycastParams.FilterDescendantsInstances = {char, LaserBeam, LaserDot}
+
+    local result = workspace:Raycast(origin, direction, raycastParams)
+    local targetPos = result and result.Position or (origin + direction)
+
+    -- Flash Effect
+    local Beam = Instance.new("Part")
+    Beam.Size = Vector3.new(0.4, 0.4, (Handle.Position - targetPos).Magnitude)
+    Beam.CFrame = CFrame.new(Handle.Position, targetPos) * CFrame.new(0, 0, -Beam.Size.Z/2)
+    Beam.Anchored = true
+    Beam.CanCollide = false
+    Beam.Material = Enum.Material.Neon
+    Beam.Color = Color3.fromRGB(120, 255, 140)
+    Beam.Parent = workspace
+
+    task.delay(0.12, function() Beam:Destroy() end)
+
+    local lookAtCFrame = CFrame.new(targetPos + Vector3.new(0, 4.5, 0), Vector3.new(hrp.Position.X, targetPos.Y + 4.5, hrp.Position.Z))
+
+    if not isPortalB then
+        if PortalA then PortalA.Parent:Destroy() end
+        PortalA = createAuthenticRickPortal(lookAtCFrame)
+    else
+        if PortalB then PortalB.Parent:Destroy() end
+        PortalB = createAuthenticRickPortal(lookAtCFrame)
+    end
+
+    task.wait(0.2)
+    ShootCooldown = false
+end
+
+BtnA.MouseButton1Click:Connect(function() shootLongRangePortal(false) end)
+BtnB.MouseButton1Click:Connect(function() shootLongRangePortal(true) end)
+
+-- [[ 6. TELEPORT DETECT (คูลดาวน์ 5 วินาที) ]] --
+RunService.RenderStepped:Connect(function()
+    if TeleportCooldown then return end
+
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+    if hrp and PortalA and PortalB then
+        -- เดินเข้าประตู A
+        if (hrp.Position - PortalA.Position).Magnitude < 4.5 then
+            TeleportCooldown = true
+            hrp.CFrame = PortalB.CFrame * CFrame.new(0, -1, -5)
+            
+            -- ⏱️ คูลดาวน์เหลือ 5 วินาที
+            task.wait(5)
+            TeleportCooldown = false
+
+        -- เดินเข้าประตู B
+        elseif (hrp.Position - PortalB.Position).Magnitude < 4.5 then
+            TeleportCooldown = true
+            hrp.CFrame = PortalA.CFrame * CFrame.new(0, -1, -5)
+            
+            -- ⏱️ คูลดาวน์เหลือ 5 วินาที
+            task.wait(5)
+            TeleportCooldown = false
+        end
+    end
+end)
